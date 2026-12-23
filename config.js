@@ -9,8 +9,8 @@
 // Never paste the "service_role" or "secret" key here.
 
 window.APP_CONFIG = {
-  SUPABASE_URL: "https://YOUR-PROJECT-ID.supabase.co",
-  SUPABASE_ANON_KEY: "YOUR-ANON-PUBLIC-KEY",
+  SUPABASE_URL: "https://eztsnomglrdixfsgggnx.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_wqFY5pOpOpRCAOh_9C3Oeg_UkDFN0Rm",
 
   // Leave true until you've signed in once and your account exists.
   // Then set it to false (and turn off "Allow new users to sign up" in
