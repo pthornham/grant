@@ -2,10 +2,241 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Contacts</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Keep in Touch</title>
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Keep in Touch">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="vcard.js"></script>
+  <script src="app.js" defer></script>
 </head>
-<body style="font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0;">
-  <p>Coming soon.</p>
+<body>
+  <!-- Shown while the app starts -->
+  <div id="loading" class="center-screen"><p class="muted">Loading…</p></div>
+
+  <!-- Setup screen: shown until config.js has the Supabase details -->
+  <section id="setup-screen" class="center-screen" hidden>
+    <div class="card narrow">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Keep in Touch</span></div>
+      <h1>Almost ready</h1>
+      <p>This app needs its Supabase database details. Open <code>config.js</code> in the repository and paste in your project URL and anon key.</p>
+      <p class="muted">Until then, you can try it with sample contacts. Nothing in the demo is saved.</p>
+      <button class="btn primary full" data-action="start-demo">Try the demo</button>
+    </div>
+  </section>
+
+  <!-- Sign-in screen -->
+  <section id="login-screen" class="center-screen" hidden>
+    <form id="login-form" class="card narrow">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Keep in Touch</span></div>
+      <h1>Sign in</h1>
+      <p class="muted">We'll email you a sign-in link. No password needed.</p>
+      <label class="field">
+        <span>Email</span>
+        <input type="email" name="email" autocomplete="email" required>
+      </label>
+      <button class="btn primary full" type="submit">Email me a sign-in link</button>
+      <p id="login-message" class="form-message" role="status"></p>
+    </form>
+  </section>
+
+  <!-- Main app -->
+  <div id="app" hidden>
+    <div id="demo-banner" class="demo-banner" hidden>Demo mode – sample contacts, nothing is saved.</div>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Keep in Touch</span></div>
+      <label class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Search names, companies, notes" aria-label="Search contacts">
+      </label>
+      <div class="topbar-actions">
+        <button class="btn primary" data-action="new-contact" aria-label="Add contact">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="hide-sm">Add contact</span>
+        </button>
+        <details class="menu">
+          <summary class="btn icon" aria-label="More options">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </summary>
+          <div class="menu-list">
+            <button data-action="open-import">Import from iPhone (.vcf)</button>
+            <button data-action="export-contacts">Export contacts (CSV)</button>
+            <button data-action="export-log">Export conversations (CSV)</button>
+            <hr>
+            <button data-action="sign-out" id="sign-out-btn">Sign out</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main class="layout">
+      <div class="summary" id="summary"></div>
+
+      <div class="columns">
+        <section class="panel list-panel" aria-label="Contacts">
+          <div class="list-toolbar">
+            <div class="segmented" role="group" aria-label="Filter by type" id="kind-tabs"></div>
+            <label class="sort">
+              <span class="sr-only">Sort by</span>
+              <select id="sort">
+                <option value="due">Sort: Next check-in</option>
+                <option value="name">Sort: Name</option>
+                <option value="recent">Sort: Last contact</option>
+              </select>
+            </label>
+          </div>
+          <div id="active-filter" class="active-filter" hidden></div>
+          <div class="table-wrap">
+            <table class="contacts-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Last contact</th>
+                  <th scope="col">Response</th>
+                  <th scope="col">Frequency</th>
+                  <th scope="col">Next check-in</th>
+                </tr>
+              </thead>
+              <tbody id="contact-rows"></tbody>
+            </table>
+          </div>
+          <ul class="contact-cards" id="contact-cards"></ul>
+          <div id="empty-list" class="empty" hidden></div>
+        </section>
+
+        <aside class="panel detail-panel" id="detail" aria-label="Contact details"></aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- Add / edit contact -->
+  <dialog id="contact-dialog" class="sheet">
+    <form id="contact-form" method="dialog">
+      <div class="sheet-head">
+        <h2 id="contact-dialog-title">Add contact</h2>
+        <button type="button" class="btn icon ghost" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-body">
+        <label class="field"><span>Name *</span><input name="name" required autocomplete="off"></label>
+        <fieldset class="field">
+          <legend>Type</legend>
+          <div class="radio-row">
+            <label class="radio"><input type="radio" name="kind" value="business"> Business</label>
+            <label class="radio"><input type="radio" name="kind" value="friend" checked> Friend</label>
+          </div>
+        </fieldset>
+        <div class="grid-2">
+          <label class="field"><span>Company</span><input name="company" autocomplete="off"></label>
+          <label class="field"><span>Title / how you know them</span><input name="title" autocomplete="off"></label>
+          <label class="field"><span>Phone</span><input name="phone" type="tel" autocomplete="off"></label>
+          <label class="field"><span>Email</span><input name="email" type="email" autocomplete="off"></label>
+          <label class="field"><span>Check-in frequency</span><select name="frequency_days" id="freq-select"></select></label>
+          <label class="field"><span>Birthday</span><input name="birthday" placeholder="e.g. 1985-04-12 or 04-12" autocomplete="off"></label>
+          <label class="field"><span>Last contact</span><input name="last_contact" type="date"></label>
+          <label class="field"><span>Response</span><select name="response_status" id="resp-select"></select></label>
+        </div>
+        <label class="field"><span>Notes – what you've been talking about</span><textarea name="notes" rows="4"></textarea></label>
+        <p class="form-message" id="contact-form-message" role="status"></p>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn danger-ghost" id="delete-contact-btn" hidden>Delete contact</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Log a conversation -->
+  <dialog id="log-dialog" class="sheet">
+    <form id="log-form" method="dialog">
+      <div class="sheet-head">
+        <h2>Log a conversation <span id="log-dialog-name" class="muted"></span></h2>
+        <button type="button" class="btn icon ghost" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="grid-2">
+          <label class="field"><span>Date</span><input name="date" type="date" required></label>
+          <label class="field"><span>How</span>
+            <select name="channel">
+              <option>Call</option><option>Text</option><option>Email</option><option>In person</option><option>Video call</option><option>Social media</option><option>Other</option>
+            </select>
+          </label>
+        </div>
+        <fieldset class="field">
+          <legend>Where does it stand now?</legend>
+          <label class="radio block"><input type="radio" name="response_status" value="waiting" checked> I reached out – waiting on them</label>
+          <label class="radio block"><input type="radio" name="response_status" value="your_turn"> They reached out – my turn to reply</label>
+          <label class="radio block"><input type="radio" name="response_status" value="replied"> We connected – all caught up</label>
+        </fieldset>
+        <label class="field"><span>What did you talk about?</span><textarea name="summary" rows="4" placeholder="e.g. Coffee downtown. Starting a new job in January. Follow up about the cabin trip."></textarea></label>
+        <p class="form-message" id="log-form-message" role="status"></p>
+      </div>
+      <div class="sheet-foot">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Import from iPhone -->
+  <dialog id="import-dialog" class="sheet wide">
+    <div class="sheet-head">
+      <h2>Import contacts</h2>
+      <button type="button" class="btn icon ghost" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="sheet-body" id="import-step-file">
+      <p>Export your contacts from your iPhone as a <b>.vcf</b> file, then choose it here. The file is read on this device, and only the people you pick are saved.</p>
+      <details class="howto">
+        <summary>How do I get the file from my iPhone?</summary>
+        <ol>
+          <li><b>On the iPhone:</b> open Contacts, tap <b>Lists</b>, press and hold <b>All Contacts</b> (or All iCloud), tap <b>Export</b>, and save it to Files.</li>
+          <li><b>Or on a computer:</b> sign in at icloud.com → Contacts, select all, then choose <b>Export vCard</b>.</li>
+        </ol>
+      </details>
+      <label class="file-drop">
+        <input type="file" id="vcf-input" accept=".vcf,text/vcard,text/x-vcard">
+        <span class="btn primary">Choose .vcf file</span>
+        <span class="muted" id="vcf-name">No file chosen</span>
+      </label>
+      <p class="form-message" id="import-message" role="status"></p>
+    </div>
+    <div class="sheet-body" id="import-step-review" hidden>
+      <div class="import-bar">
+        <label class="search small">
+          <input type="search" id="import-search" placeholder="Filter this list" aria-label="Filter imported contacts">
+        </label>
+        <button type="button" class="btn small" data-action="import-select-all">Select all</button>
+        <button type="button" class="btn small" data-action="import-select-none">Select none</button>
+      </div>
+      <div class="import-bar">
+        <span class="muted">Set selected to:</span>
+        <select id="import-bulk-kind" aria-label="Type for selected">
+          <option value="">Type…</option><option value="business">Business</option><option value="friend">Friend</option>
+        </select>
+        <select id="import-bulk-freq" aria-label="Frequency for selected"></select>
+      </div>
+      <ul class="import-list" id="import-list"></ul>
+    </div>
+    <div class="sheet-foot">
+      <span class="muted" id="import-count"></span>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="button" class="btn primary" id="import-save-btn" disabled>Import</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
