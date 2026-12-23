@@ -340,3 +340,8 @@ dialog::backdrop { background: rgba(20, 20, 18, 0.45); }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .stat, .contact-card { transition: background-color 120ms, border-color 120ms; }
 }
+
+/* Sign-in code */
+.code-input { font-size: 24px !important; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; }
+.code-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; }
+.code-links .link { min-height: 44px; }

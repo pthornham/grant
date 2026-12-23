@@ -39,13 +39,29 @@
     <form id="login-form" class="card narrow">
       <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Keep in Touch</span></div>
       <h1>Sign in</h1>
-      <p class="muted">We'll email you a sign-in link. No password needed.</p>
+      <p class="muted">We'll email you a sign-in code. No password needed.</p>
       <label class="field">
         <span>Email</span>
         <input type="email" name="email" autocomplete="email" required>
       </label>
-      <button class="btn primary full" type="submit">Email me a sign-in link</button>
+      <button class="btn primary full" type="submit">Email me a code</button>
       <p id="login-message" class="form-message" role="status"></p>
+    </form>
+
+    <form id="code-form" class="card narrow" hidden>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Keep in Touch</span></div>
+      <h1>Enter your code</h1>
+      <p class="muted">We sent a code to <b id="code-email"></b>. Type it here, or tap the link in the email if you're in Safari.</p>
+      <label class="field">
+        <span>Code from the email</span>
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required class="code-input">
+      </label>
+      <button class="btn primary full" type="submit">Sign in</button>
+      <p id="code-message" class="form-message" role="status"></p>
+      <div class="code-links">
+        <button type="button" class="link" data-action="resend-code">Send a new code</button>
+        <button type="button" class="link" data-action="change-email">Use a different email</button>
+      </div>
     </form>
   </section>
 

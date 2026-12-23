@@ -774,21 +774,67 @@
     $("#delete-contact-btn").addEventListener("click", deleteContact);
     $("#import-save-btn").addEventListener("click", saveImport);
 
-    $("#login-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const email = e.target.elements.email.value.trim();
-      const msg = $("#login-message");
+    const cfg = window.APP_CONFIG || {};
+
+    async function sendCode(email, msg) {
       msg.textContent = "Sending…";
       const { error } = await state.client.auth.signInWithOtp({
         email,
         options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: cfg.ALLOW_NEW_ACCOUNTS !== false }
       });
-      msg.textContent = error
-        ? (/signups not allowed|not found/i.test(error.message) ? "That email doesn't have an account." : error.message)
-        : "Check your email for the sign-in link. Open it on this device.";
+      if (error) {
+        msg.textContent = /signups not allowed|not found/i.test(error.message) ? "That email doesn't have an account."
+          : /rate|seconds/i.test(error.message) ? "Please wait a minute before asking for another code." : error.message;
+        return false;
+      }
+      msg.textContent = "";
+      return true;
+    }
+
+    function showCodeStep(email) {
+      $("#login-form").hidden = true;
+      $("#code-form").hidden = false;
+      $("#code-email").textContent = email;
+      $("#code-message").textContent = "";
+      const input = $("#code-form").elements.code;
+      input.value = "";
+      setTimeout(() => input.focus(), 30);
+    }
+
+    $("#login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = e.target.elements.email.value.trim();
+      if (await sendCode(email, $("#login-message"))) {
+        state.loginEmail = email;
+        showCodeStep(email);
+      }
     });
 
-    const cfg = window.APP_CONFIG || {};
+    $("#code-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const token = e.target.elements.code.value.replace(/\D/g, "");
+      const msg = $("#code-message");
+      msg.textContent = "Checking…";
+      const { error } = await state.client.auth.verifyOtp({ email: state.loginEmail, token, type: "email" });
+      msg.textContent = error
+        ? (/expired|invalid/i.test(error.message) ? "That code didn't work or has expired. Check it, or send a new one." : error.message)
+        : "";
+      // On success, onAuthStateChange opens the app.
+    });
+
+    $("#code-form").addEventListener("click", async (e) => {
+      const a = e.target.closest("[data-action]");
+      if (!a) return;
+      e.stopPropagation();
+      if (a.dataset.action === "resend-code") {
+        if (await sendCode(state.loginEmail, $("#code-message"))) $("#code-message").textContent = "New code sent.";
+      }
+      if (a.dataset.action === "change-email") {
+        $("#code-form").hidden = true;
+        $("#login-form").hidden = false;
+        $("#login-message").textContent = "";
+      }
+    });
     const params = new URLSearchParams(location.search);
     const configured = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && !/YOUR-/.test(cfg.SUPABASE_URL + cfg.SUPABASE_ANON_KEY);
 

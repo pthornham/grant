@@ -29,8 +29,17 @@ Edit `config.js` and paste in the URL and anon key. Commit the change.
 
 The anon key is meant to be public. The database rules only let a signed-in user see their own rows. **Never** put the `service_role` / secret key in this repo.
 
-### 3. Sign in and lock it down
-1. Open the site, enter your email, and click the link that arrives.
+### 3. Add the sign-in code to the emails
+So the app can be used from the iPhone home screen, the email must include a 6-digit code.
+In Supabase → **Authentication → Emails** (Email Templates), edit both **Confirm signup** and **Magic Link**
+and add this line to the message body, then save:
+
+```html
+<p>Your sign-in code: <strong>{{ .Token }}</strong></p>
+```
+
+### 4. Sign in and lock it down
+1. Open the site, enter your email, and type the code from the email (or tap the link in Safari).
 2. Once you're in, stop anyone else from making an account:
    - Supabase → **Authentication → Sign In / Providers** → turn off **Allow new users to sign up**.
    - In `config.js`, set `ALLOW_NEW_ACCOUNTS: false`.
