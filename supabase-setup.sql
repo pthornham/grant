@@ -48,6 +48,12 @@ drop trigger if exists contacts_touch on public.contacts;
 create trigger contacts_touch before update on public.contacts
   for each row execute function public.touch_updated_at();
 
+-- Let signed-in users reach the tables through the app ---------------------
+-- (Newer Supabase projects don't do this automatically. The rules below
+-- still limit each user to their own rows. Signed-out visitors get nothing.)
+grant select, insert, update, delete on table public.contacts to authenticated;
+grant select, insert, update, delete on table public.interactions to authenticated;
+
 -- Privacy: each signed-in user sees and changes only their own rows -----
 alter table public.contacts enable row level security;
 alter table public.interactions enable row level security;
