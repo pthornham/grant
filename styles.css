@@ -189,6 +189,7 @@ button.link { background: none; border: none; color: var(--blue); font-weight: 6
 .kind-mark { width: 8px; height: 8px; flex-shrink: 0; }
 .kind.business .kind-mark { background: var(--blue); border-radius: 2px; }
 .kind.friend .kind-mark { background: var(--orange); border-radius: 50%; }
+.kind.family .kind-mark { background: var(--green); transform: rotate(45deg); border-radius: 1px; }
 
 /* ---------- Cards (phone) ---------- */
 .contact-cards { display: none; list-style: none; margin: 0; padding: 12px; flex-direction: column; gap: 8px; }
@@ -209,6 +210,7 @@ button.link { background: none; border: none; color: var(--blue); font-weight: 6
 }
 .avatar.business { background: var(--blue-bg); color: var(--blue); }
 .avatar.friend { background: var(--orange-bg); color: var(--orange-ink); }
+.avatar.family { background: var(--green-bg); color: var(--green); }
 .avatar.large { width: 52px; height: 52px; font-size: 17px; }
 
 .empty { padding: 36px 20px; text-align: center; }
@@ -312,7 +314,7 @@ dialog::backdrop { background: rgba(20, 20, 18, 0.45); }
   .list-panel { border: none; background: transparent; }
   .list-toolbar { padding: 0 0 10px; border-bottom: none; }
   .segmented { flex: 1 1 100%; }
-  .segmented button { flex: 1; }
+  .segmented button { flex: 1; padding: 0 4px; font-size: 12.5px; white-space: nowrap; }
   .sort { flex: 1 1 100%; }
   .sort select { width: 100%; min-height: 40px; }
   .active-filter { border-radius: 10px; border: none; margin-bottom: 4px; }

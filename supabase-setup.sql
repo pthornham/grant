@@ -7,7 +7,7 @@ create table if not exists public.contacts (
   id               uuid primary key default gen_random_uuid(),
   user_id          uuid not null default auth.uid() references auth.users (id) on delete cascade,
   name             text not null,
-  kind             text not null default 'friend' check (kind in ('business', 'friend')),
+  kind             text not null default 'friend' check (kind in ('business', 'friend', 'family')),
   company          text default '',
   title            text default '',
   phone            text default '',
@@ -20,6 +20,10 @@ create table if not exists public.contacts (
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
 );
+
+-- Allow the Family type (for databases created before it was added)
+alter table public.contacts drop constraint if exists contacts_kind_check;
+alter table public.contacts add constraint contacts_kind_check check (kind in ('business', 'friend', 'family'));
 
 create index if not exists contacts_user_idx on public.contacts (user_id);
 

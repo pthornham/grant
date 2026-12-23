@@ -14,6 +14,8 @@
     your_turn: { label: "Your turn", cls: "blue" },
     replied: { label: "Replied", cls: "green" }
   };
+  const KINDS = { business: "Business", friend: "Friend", family: "Family" };
+  const kindLabel = (k) => KINDS[k] || "Friend";
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   // ---------- Small helpers ----------
@@ -126,6 +128,7 @@
         mk({ name: "Jordan & Kim Alvarez", kind: "friend", title: "College friends", last_contact: ago(52), frequency_days: 42, response_status: "replied", notes: "Just got back from Portugal. Talking about a summer cabin trip." }),
         mk({ name: "Sarah Chen", kind: "friend", title: "Hiking group", last_contact: ago(100), frequency_days: 91, response_status: "your_turn", notes: "Sent photos from the fall hike. I owe her a reply about spring dates." }),
         mk({ name: "Tom Becker", kind: "business", company: "Becker Supply", title: "Owner", last_contact: ago(4), frequency_days: 7, response_status: "waiting", notes: "Waiting on revised pricing for the January order." }),
+        mk({ name: "Aunt Linda Thornham", kind: "family", title: "Aunt", last_contact: ago(40), frequency_days: 30, response_status: "your_turn", notes: "Ask how the move into the new house went." }),
         mk({ name: "Marcus Lee", kind: "friend", title: "Neighbor", last_contact: ago(25), frequency_days: 30, response_status: "your_turn" }),
         mk({ name: "Priya Raman", kind: "business", company: "Cobalt Health", title: "Director of IT", last_contact: ago(8), frequency_days: 30, response_status: "replied" }),
         mk({ name: "Elena Ruiz", kind: "business", company: "Mesa Design Co.", title: "Founder", last_contact: ago(13), frequency_days: 91, response_status: "replied", notes: "Introduced me to Dana. Send a thank-you." })
@@ -157,7 +160,7 @@
     client: null,
     demo: false,
     contacts: [],
-    kind: "all",          // all | business | friend
+    kind: "all",          // all | business | friend | family
     quick: null,          // overdue | soon | waiting | your_turn
     search: "",
     sort: "due",
@@ -198,9 +201,8 @@
   // ---------- Rendering ----------
   function chip(label, cls) { return `<span class="chip ${cls}">${h(label)}</span>`; }
   function kindTag(kind) {
-    return kind === "business"
-      ? `<span class="kind business"><span class="kind-mark"></span>Business</span>`
-      : `<span class="kind friend"><span class="kind-mark"></span>Friend</span>`;
+    const k = KINDS[kind] ? kind : "friend";
+    return `<span class="kind ${k}"><span class="kind-mark"></span>${KINDS[k]}</span>`;
   }
   function responseChip(status) {
     const r = RESPONSES[status] || RESPONSES.none;
@@ -235,7 +237,7 @@
   function renderTabs() {
     const n = (k) => state.contacts.filter((c) => k === "all" || c.kind === k).length;
     const tab = (k, label) => `<button class="${state.kind === k ? "on" : ""}" data-action="kind" data-kind="${k}" aria-pressed="${state.kind === k}">${label} · ${n(k)}</button>`;
-    $("#kind-tabs").innerHTML = tab("all", "All") + tab("business", "Business") + tab("friend", "Friends");
+    $("#kind-tabs").innerHTML = tab("all", "All") + tab("business", "Business") + tab("friend", "Friends") + tab("family", "Family");
   }
 
   function renderList() {
@@ -260,12 +262,12 @@
     $("#contact-cards").innerHTML = list.map((c) => {
       const d = dueInfo(c);
       const resp = RESPONSES[c.response_status];
-      const bits = [c.kind === "business" ? "Business" : "Friend", c.last_contact ? "Last " + fmtDate(c.last_contact) : "Not logged yet"];
+      const bits = [kindLabel(c.kind), c.last_contact ? "Last " + fmtDate(c.last_contact) : "Not logged yet"];
       if (resp && c.response_status !== "none") bits.push(resp.label);
       return `
       <li>
         <button class="contact-card ${c.id === sel ? "selected" : ""}" data-action="select" data-id="${h(c.id)}">
-          <span class="avatar ${c.kind}">${h(initials(c.name))}</span>
+          <span class="avatar ${KINDS[c.kind] ? c.kind : "friend"}">${h(initials(c.name))}</span>
           <span class="card-main">
             <span class="card-top"><span class="card-name">${h(c.name)}</span><span class="card-due ${d.cls}-text">${h(d.kind === "overdue" ? d.days + "d overdue" : d.kind === "soon" || d.kind === "ok" ? fmtDate(d.due) : "")}</span></span>
             <span class="card-sub">${h(bits.join(" · "))}</span>
@@ -315,7 +317,7 @@
         <button class="btn ghost back-btn" data-action="close-detail">${icon("back")}Contacts</button>
       </div>
       <div class="detail-head">
-        <span class="avatar large ${c.kind}">${h(initials(c.name))}</span>
+        <span class="avatar large ${KINDS[c.kind] ? c.kind : "friend"}">${h(initials(c.name))}</span>
         <div class="detail-title">
           <h2>${h(c.name)}</h2>
           <div class="muted">${h([c.title, c.company].filter(Boolean).join(" · "))}</div>
@@ -424,7 +426,7 @@
     if (c) {
       for (const k of ["name", "company", "title", "phone", "email", "birthday", "notes"]) f.elements[k].value = c[k] || "";
       f.elements.last_contact.value = c.last_contact || "";
-      f.querySelector(`input[name=kind][value=${c.kind === "business" ? "business" : "friend"}]`).checked = true;
+      f.querySelector(`input[name=kind][value=${KINDS[c.kind] ? c.kind : "friend"}]`).checked = true;
     }
     $("#contact-dialog").showModal();
     setTimeout(() => f.elements.name.focus(), 30);
@@ -598,6 +600,7 @@
         <select data-import="kind" data-i="${r._i}" aria-label="Type for ${h(r.name)}">
           <option value="business" ${r.kind === "business" ? "selected" : ""}>Business</option>
           <option value="friend" ${r.kind === "friend" ? "selected" : ""}>Friend</option>
+          <option value="family" ${r.kind === "family" ? "selected" : ""}>Family</option>
         </select>
         <select data-import="freq" data-i="${r._i}" aria-label="Frequency for ${h(r.name)}">
           ${FREQUENCIES.map(([v, l]) => `<option value="${v}" ${r.frequency_days === v ? "selected" : ""}>${l}</option>`).join("")}
@@ -667,7 +670,7 @@
     const rows = [["Name", "Type", "Company", "Title", "Phone", "Email", "Birthday", "Last contact", "Response", "Frequency", "Next check-in", "Notes"]];
     for (const c of state.contacts) {
       const d = dueInfo(c);
-      rows.push([c.name, c.kind, c.company, c.title, c.phone, c.email, c.birthday, c.last_contact || "", (RESPONSES[c.response_status] || RESPONSES.none).label, freqLabel(c.frequency_days), d.due || "", c.notes]);
+      rows.push([c.name, kindLabel(c.kind), c.company, c.title, c.phone, c.email, c.birthday, c.last_contact || "", (RESPONSES[c.response_status] || RESPONSES.none).label, freqLabel(c.frequency_days), d.due || "", c.notes]);
     }
     download(`contacts-${todayStr()}.csv`, csv(rows));
   }
