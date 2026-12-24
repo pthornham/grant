@@ -13,11 +13,11 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=4">
-  <script src="config.js?v=4"></script>
+  <link rel="stylesheet" href="styles.css?v=5">
+  <script src="config.js?v=5"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="vcard.js?v=4"></script>
-  <script src="app.js?v=4" defer></script>
+  <script src="vcard.js?v=5"></script>
+  <script src="app.js?v=5" defer></script>
 </head>
 <body>
   <!-- Shown while the app starts -->
@@ -109,12 +109,31 @@
                 <option value="recent">Sort: Last contact</option>
               </select>
             </label>
+            <button class="btn small select-toggle" data-action="toggle-select" id="select-toggle" aria-pressed="false">Select</button>
           </div>
           <div id="active-filter" class="active-filter" hidden></div>
+          <div id="bulk-bar" class="bulk-bar" hidden>
+            <div class="bulk-row">
+              <b id="bulk-count">0 selected</b>
+              <button type="button" class="link" data-action="bulk-all">Select all shown</button>
+              <button type="button" class="link" data-action="bulk-none">Clear</button>
+              <span class="spacer"></span>
+              <button type="button" class="btn small" data-action="toggle-select">Done</button>
+            </div>
+            <div class="bulk-row">
+              <label class="bulk-field"><span>Change type to</span>
+                <select id="bulk-kind"><option value="">Choose…</option><option value="business">Business</option><option value="friend">Friend</option><option value="family">Family</option></select>
+              </label>
+              <label class="bulk-field"><span>Set frequency to</span>
+                <select id="bulk-freq"></select>
+              </label>
+            </div>
+          </div>
           <div class="table-wrap">
             <table class="contacts-table">
               <thead>
                 <tr>
+                  <th scope="col" class="pick-col"><input type="checkbox" id="pick-all" aria-label="Select all shown"></th>
                   <th scope="col">Name</th>
                   <th scope="col">Type</th>
                   <th scope="col">Last contact</th>

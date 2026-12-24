@@ -112,6 +112,11 @@
       return out;
     }
     async deleteContact(id) { await this.check(await this.c.from("contacts").delete().eq("id", id)); }
+    async updateMany(ids, fields) {
+      for (let i = 0; i < ids.length; i += 100) {
+        await this.check(await this.c.from("contacts").update(fields).in("id", ids.slice(i, i + 100)));
+      }
+    }
     async addInteraction(fields) { return (await this.check(await this.c.from("interactions").insert(fields).select()))[0]; }
     async deleteInteraction(id) { await this.check(await this.c.from("interactions").delete().eq("id", id)); }
   }
@@ -149,6 +154,7 @@
       const c = Object.assign({ id: this._id() }, fields); this.contacts.push(c); return { ...c };
     }
     async insertContacts(list) { return Promise.all(list.map((f) => this.saveContact(f))); }
+    async updateMany(ids, fields) { this.contacts.forEach((c) => { if (ids.includes(c.id)) Object.assign(c, fields); }); }
     async deleteContact(id) { this.contacts = this.contacts.filter((c) => c.id !== id); this.interactions = this.interactions.filter((i) => i.contact_id !== id); }
     async addInteraction(fields) { const i = Object.assign({ id: this._id() }, fields); this.interactions.push(i); return { ...i }; }
     async deleteInteraction(id) { this.interactions = this.interactions.filter((i) => i.id !== id); }
@@ -167,7 +173,9 @@
     selectedId: null,
     interactions: [],
     editingId: null,
-    importRows: []
+    importRows: [],
+    selecting: false,     // multi-select mode in the list
+    picked: new Set()     // ids ticked in multi-select mode
   };
 
   function selected() { return state.contacts.find((c) => c.id === state.selectedId) || null; }
@@ -245,7 +253,8 @@
     const sel = state.selectedId;
 
     $("#contact-rows").innerHTML = list.map((c) => `
-      <tr class="${c.id === sel ? "selected" : ""}" data-action="select" data-id="${h(c.id)}">
+      <tr class="${c.id === sel && !state.selecting ? "selected" : ""} ${state.picked.has(c.id) ? "picked" : ""}" data-action="select" data-id="${h(c.id)}">
+        <td class="pick-col"><input type="checkbox" data-pick="${h(c.id)}" ${state.picked.has(c.id) ? "checked" : ""} aria-label="Select ${h(c.name)}"></td>
         <th scope="row">
           <button class="row-link" data-action="select" data-id="${h(c.id)}">
             <span class="row-name">${h(c.name)}</span>
@@ -266,7 +275,8 @@
       if (resp && c.response_status !== "none") bits.push(resp.label);
       return `
       <li>
-        <button class="contact-card ${c.id === sel ? "selected" : ""}" data-action="select" data-id="${h(c.id)}">
+        <button class="contact-card ${c.id === sel && !state.selecting ? "selected" : ""} ${state.picked.has(c.id) ? "picked" : ""}" data-action="select" data-id="${h(c.id)}" ${state.selecting ? `role="checkbox" aria-checked="${state.picked.has(c.id)}"` : ""}>
+          <span class="card-check" aria-hidden="true">${state.picked.has(c.id) ? "✓" : ""}</span>
           <span class="avatar ${KINDS[c.kind] ? c.kind : "friend"}">${h(initials(c.name))}</span>
           <span class="card-main">
             <span class="card-top"><span class="card-name">${h(c.name)}</span><span class="card-due ${d.cls}-text">${h(d.kind === "overdue" ? d.days + "d overdue" : d.kind === "soon" || d.kind === "ok" ? fmtDate(d.due) : "")}</span></span>
@@ -294,6 +304,50 @@
       af.hidden = false;
       af.innerHTML = `Showing: <b>${quickLabels[state.quick]}</b> <button class="link" data-action="quick" data-key="${state.quick}">Clear</button>`;
     } else af.hidden = true;
+    renderBulkBar(list);
+  }
+
+  function renderBulkBar(list) {
+    document.body.classList.toggle("selecting", state.selecting);
+    const toggle = $("#select-toggle");
+    toggle.textContent = state.selecting ? "Done" : "Select";
+    toggle.setAttribute("aria-pressed", String(state.selecting));
+    $("#bulk-bar").hidden = !state.selecting;
+    if (!state.selecting) return;
+    const n = state.picked.size;
+    $("#bulk-count").textContent = `${n} selected`;
+    const shown = (list || visibleContacts()).map((c) => c.id);
+    const all = $("#pick-all");
+    const pickedShown = shown.filter((id) => state.picked.has(id)).length;
+    all.checked = shown.length > 0 && pickedShown === shown.length;
+    all.indeterminate = pickedShown > 0 && pickedShown < shown.length;
+    const freq = $("#bulk-freq");
+    if (!freq.options.length) fillSelect(freq, [["", "Choose…"]].concat(FREQUENCIES));
+    $("#bulk-kind").disabled = freq.disabled = n === 0;
+  }
+
+  function setSelecting(on, preselect) {
+    state.selecting = on;
+    state.picked = new Set(on && preselect ? preselect : []);
+    if (on) state.selectedId = null;
+    renderList();
+    renderDetail();
+  }
+
+  function togglePick(id) {
+    if (state.picked.has(id)) state.picked.delete(id); else state.picked.add(id);
+    renderList();
+  }
+
+  async function applyBulk(fields, what) {
+    const ids = Array.from(state.picked);
+    if (!ids.length) return;
+    try {
+      await state.store.updateMany(ids, fields);
+      state.contacts.forEach((c) => { if (state.picked.has(c.id)) Object.assign(c, fields); });
+      renderSummary(); renderTabs(); renderList();
+      toast(`Updated ${ids.length} contact${ids.length === 1 ? "" : "s"}: ${what}`);
+    } catch (e) { showError(e); }
   }
 
   function renderDetail() {
@@ -631,7 +685,7 @@
     });
     try {
       const fresh = chosen.filter((r) => !r._existing).map(clean);
-      if (fresh.length) await state.store.insertContacts(fresh);
+      const inserted = fresh.length ? await state.store.insertContacts(fresh) : [];
       for (const r of chosen.filter((x) => x._existing)) {
         const c = state.contacts.find((x) => x.id === r._existing);
         if (!c) continue;
@@ -641,8 +695,15 @@
       }
       $("#import-dialog").close();
       await reloadContacts();
+      state.kind = "all"; state.quick = null; state.search = ""; $("#search").value = "";
+      const newIds = (inserted || []).map((c) => c && c.id).filter(Boolean);
       renderAll();
-      toast(`Imported ${chosen.length} contact${chosen.length === 1 ? "" : "s"}`);
+      if (newIds.length > 1) {
+        setSelecting(true, newIds);
+        toast(`Imported ${chosen.length}. The new ones are selected, so you can set their type.`);
+      } else {
+        toast(`Imported ${chosen.length} contact${chosen.length === 1 ? "" : "s"}`);
+      }
     } catch (e) {
       btn.disabled = false;
       updateImportCount();
@@ -696,7 +757,12 @@
     if (el.closest("details.menu")) closeMenus();
     switch (a) {
       case "start-demo": startDemo(); break;
-      case "select": if (el.dataset.id !== state.selectedId || !document.body.classList.contains("detail-open")) selectContact(el.dataset.id); break;
+      case "toggle-select": setSelecting(!state.selecting); break;
+      case "bulk-all": visibleContacts().forEach((c) => state.picked.add(c.id)); renderList(); break;
+      case "bulk-none": state.picked.clear(); renderList(); break;
+      case "select":
+        if (state.selecting) { togglePick(el.dataset.id); break; }
+        if (el.dataset.id !== state.selectedId || !document.body.classList.contains("detail-open")) selectContact(el.dataset.id); break;
       case "close-detail": state.selectedId = null; renderList(); renderDetail(); break;
       case "kind": state.kind = el.dataset.kind; renderTabs(); renderList(); break;
       case "quick": state.quick = state.quick === el.dataset.key ? null : el.dataset.key; renderSummary(); renderList(); break;
@@ -725,6 +791,18 @@
     if (t.dataset.change === "response") updateSelected({ response_status: t.value });
     if (t.dataset.change === "frequency") updateSelected({ frequency_days: Number(t.value) });
     if (t.id === "sort") { state.sort = t.value; renderList(); }
+    if (t.id === "pick-all") {
+      visibleContacts().forEach((c) => { if (t.checked) state.picked.add(c.id); else state.picked.delete(c.id); });
+      renderList();
+    }
+    if (t.id === "bulk-kind" && t.value) {
+      const k = t.value; t.value = "";
+      applyBulk({ kind: k }, kindLabel(k));
+    }
+    if (t.id === "bulk-freq" && t.value !== "") {
+      const f = Number(t.value); t.value = "";
+      applyBulk({ frequency_days: f }, freqLabel(f));
+    }
     if (t.id === "vcf-input" && t.files[0]) readVcf(t.files[0]);
     if (t.dataset.import) {
       const r = state.importRows.find((x) => x._i === Number(t.dataset.i));
